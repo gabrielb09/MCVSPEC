@@ -9,8 +9,14 @@ namespace mcvspec{ namespace geometry {
 
 struct DipoleGeometry{
     const double u;
+    const double surface_coordinate;
+    const double surface_area_scale;
 
-    explicit DipoleGeometry(double u) noexcept : u(u) {
+    explicit DipoleGeometry(double u) noexcept :
+        u(u),
+        surface_coordinate(std::sqrt(1-u)),
+        surface_area_scale(1.0/std::sqrt(4 - 3*u))
+    {
         assert(u >= 0.0 && u < 1.0);
     }
 
@@ -56,10 +62,6 @@ struct DipoleGeometry{
         assert(r > 0);
         assert(u*r <= 1);
         return std::sqrt(1 - u*r)/(r*r);
-    }
-
-    double surface_coordinate() const noexcept {
-        return flow_coordinate(1.0);
     }
 
 };

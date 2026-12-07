@@ -7,6 +7,8 @@
 namespace mcvspec{ namespace geometry {
 
 struct CylindricalGeometry {
+    static constexpr double surface_coordinate = 0.0;
+    static constexpr double surface_area_scale = 1.0;
     constexpr GeometryState operator()(double w) const noexcept {
         return {
             .area_scale = 1.0,
@@ -19,10 +21,6 @@ struct CylindricalGeometry {
 
     constexpr double flow_coordinate(double r) const noexcept {
         return 1.0-r;
-    }
-
-    constexpr double surface_coordinate() const noexcept {
-        return 0.0;
     }
 };
 

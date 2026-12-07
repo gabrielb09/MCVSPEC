@@ -24,11 +24,10 @@ int main(){
 
     rk45::RK45 spring(
         TestEq(1,1),
-        std::array<double, 2>{0,0},
+        0,10,
+        std::array<double, 2>{1,0},
         mcvspec::integration::Options{.rtol=1e-8, .atol=1e-10}
     );
-
-    spring.reset(0, 10, {1,0});
     auto status = Status::success;
     while(spring.coordinate()<10 && status==Status::success){
         status = spring.step();

@@ -3,13 +3,14 @@
 #include <cassert>
 #include <optional>
 #include <utility>
-#include <vector>
 
+#include "abundance.hh"
+#include "constants.hh"
 #include "geometry.hh"
+#include "geometry/dipole.hh"
 #include "gaunt.hh"
 #include "mass_radius.hh"
 #include "newton.hh"
-#include "rk45.hh"
 
 namespace mcvspec{
 
@@ -18,29 +19,30 @@ struct AccretionColumn{
     double accretion_rate;
     double footprint_area;
     double metallicity;
-    Geometry geomtry;
+    Geometry geometry;
     double specific_accretion_rate() const noexcept {
         return accretion_rate/footprint_area;
     }
+
 };
 
 struct WhiteDwarf {
     const double mass;
     const double radius;
-    std::optional<double> b_field;
+    const double b_field;
     const double spin_period;
     const double corotation_radius;
 
     explicit WhiteDwarf(
         double mass,
         double p_spin,
-        std::optional<double> b_field = std::nullopt
+        std::optional<double> b = std::nullopt
     )
         : mass(mass),
         radius(mass_to_radius(mass)),
-        b_field(b),
+        b_field(b ? b.value() : 0),
         spin_period(p_spin),
-        corotation_radius(std::cbrt(grav_const*mass*spin_period*spin_period/(4*pi*pi))),
+        corotation_radius(std::cbrt(grav_const*mass*spin_period*spin_period/(4*pi*pi)))
     {}
 
     static double mass_to_radius(double mass){
@@ -69,50 +71,21 @@ struct WhiteDwarf {
 
 };
 
-enum class SystemType{
-    polar=0,
-    intermediate_polar=1
-};
 
-template<SystemType type, ColumnGeometry Geometry>
+template<ColumnGeometry Geometry>
 struct MagneticCataclysmicVariable {
     WhiteDwarf white_dwarf;
     AccretionColumn<Geometry> column;
     std::optional<double> truncation_radius;
-    static constexpr SystemType system_type = type;
 
     MagneticCataclysmicVariable(
         WhiteDwarf wd,
         AccretionColumn<Geometry> col,
-        double r_m
+        std::optional<double> r_m=std::nullopt
     )
-    requires (type == SystemType::intermediate_polar)
         :white_dwarf(std::move(wd)),
         column(std::move(col)),
         truncation_radius(r_m)
-    {
-        assert((0<corotation_ratio)&(corotation_ratio<=1));
-        white_dwarf.b_field = spherical_accretion_b_field(white_dwarf, column, *truncation_radius);
-    }
-
-    MagneticCataclysmicVariable(
-        WhiteDwarf wd,
-        AccretionColumn<Geometry> col
-    )
-    requires (type == SystemType::intermediate_polar)
-        : white_dwarf(std::move(wd)),
-          column(std::move(col)),
-          truncation_radius(spherical_accretion_mag_radius(white_dwarf, column))
-    {}
-
-    MagneticCataclysmicVariable(
-        WhiteDwarf wd,
-        AccretionColumn<Geometry> col
-    )
-    requires (type == SystemType::polar)
-        : white_dwarf(std::move(wd)),
-          column(std::move(col)),
-          truncation_radius(std::nullopt)
     {}
 
     static double spherical_accretion_b_field(
@@ -137,7 +110,7 @@ struct MagneticCataclysmicVariable {
         const AccretionColumn<Geometry>& col,
         double mag_radius
     )
-    requires std::same_as<Geometry, DipoleGeometry>
+    requires std::same_as<Geometry, geometry::DipoleGeometry>
     {
         return spherical_accretion_b_field(wd,col,mag_radius,col.geometry.u);
     }
@@ -179,12 +152,127 @@ struct MagneticCataclysmicVariable {
 
     static double spherical_accretion_mag_radius(
         const WhiteDwarf& wd,
-        const AccretionColumn<Geometry>& col,
+        const AccretionColumn<Geometry>& col
     )
-    requires std::same_as<Geometry, DipoleGeometry>
+    requires std::same_as<Geometry, geometry::DipoleGeometry>
     {
         return spherical_accretion_mag_radius(wd, col, col.geometry.u);
     }
+};
+
+struct Units {
+    const double length;
+    const double velocity;
+    const double time;
+    const double mass;
+    const double energy;
+    const double volume;
+    const double density;
+    const double pressure;
+
+    Units(const WhiteDwarf& wd, const double scaled_mdot):
+        length(wd.radius),
+        velocity(std::sqrt(2*grav_const*wd.mass/wd.radius)),
+        time(length/velocity),
+        mass(scaled_mdot*length*length*time),
+        energy(mass*velocity*velocity),
+        volume(length*length*length),
+        density(mass/volume),
+        pressure(energy/volume)
+    {}
+};
+
+struct Coefficients {
+    double cyclotron;
+    double bremsstrahlung;
+    double exchange;
+};
+
+struct Parameters {
+    const double e_per_gram;
+    const double inverse_truncation_radius;
+    const double pressure_ratio_at_shock;
+};
+
+template<ColumnGeometry Geometry>
+struct AccretionEquation {
+    using State = std::array<double,4>;
+    const Geometry geometry;
+    const Units units;
+    const abundance::CompositionPars composition;
+    Coefficients coeffs;
+    const Parameters pars;
+
+    explicit AccretionEquation(
+        const MagneticCataclysmicVariable<Geometry>& mcv,
+        const abundance::ReferenceComposition abund,
+        const double pressure_ratio=0.75
+    )
+        : geometry(mcv.column.geometry),
+          units(mcv.white_dwarf, mcv.column.specific_accretion_rate()*mcv.column.geometry.surface_area_scale),
+          composition(abund.hydrogen + abund.helium + mcv.column.metallicity*abund.metals),
+          coeffs(1,1,1),
+          pars{
+              .e_per_gram = composition.charge/(composition.mass*amu + composition.charge*m_e),
+              .inverse_truncation_radius = mcv.truncation_radius ? 1.0/mcv.truncation_radius.value() : 0.0,
+              .pressure_ratio_at_shock = pressure_ratio
+          }
+    {
+        const double a0 = geometry.surface_area_scale;
+        const double j_e = pars.e_per_gram*mcv.column.specific_accretion_rate()*a0;
+        const double b_sqr = mcv.white_dwarf.b_field*mcv.white_dwarf.b_field;
+        const double t3 = units.time*units.time*units.time;
+        coeffs.bremsstrahlung = bremss_coeff*(composition.charge_squared/composition.charge)*sqrt(j_e*j_e*j_e);
+        coeffs.bremsstrahlung *= sqrt(t3*units.mass)*units.length/units.energy;
+        coeffs.cyclotron = cyclotron_coeff*(composition.charge/composition.charge_squared);
+        coeffs.cyclotron *= b_sqr*pow(b_sqr/(a0*mcv.column.footprint_area), 0.425)/(j_e*j_e);
+        coeffs.cyclotron *= pow(a0*a0/j_e, 1.85);
+        coeffs.cyclotron *= units.pressure*units.pressure*pow(units.velocity,3.85);
+        coeffs.exchange = exchange_coeff*composition.square_charge_mass_ratio*sqrt(j_e*j_e*j_e*j_e*j_e);
+        coeffs.exchange *= units.length*units.length*t3*sqrt(units.time/units.energy)/(units.energy*amu);
+    }
+
+    void operator()(double s, const State& y, State& dyds) const {
+        const double& w = y[0];
+        const double& x = y[1];
+        const double& v = y[2];
+        const double& pe = y[3];
+
+        const GeometryState geo = geometry(w);
+        const double& h = geo.longitudinal_scale;
+        const double& area = geo.area_scale;
+        const double mdot = 1./area;
+        const double p = mdot*(x-v);
+
+        const double ne_cgs = pars.e_per_gram*units.density*mdot/v;
+        const double kT_cgs = units.pressure*pe/ne_cgs;
+        const double gff = gaunt::gaunt_factor(kT_cgs);
+        const double coulomb_log = 0.5*std::log(coulomb_log_coeff*kT_cgs*kT_cgs/ne_cgs);
+
+        const double cyc = (coeffs.cyclotron/gff)*pe*pe*v*v*v*h*std::pow(v*v/h, 0.425);
+        const double rad = coeffs.bremsstrahlung*gff*std::sqrt(pe/(h*h*h*v*v*v))*(1+cyc);
+        const double exch = (coeffs.exchange*coulomb_log/(coeffs.bremsstrahlung*gff))*(composition.charge*(p-pe)/pe - 1.0)/(pe*v*h*(1+cyc)); // ratio of exchange to radiation
+        const double grav = 0.5*geo.radial_projection/(geo.radius*geo.radius)/rad;
+        const double conv = v*geo.convergence/(h*rad);
+
+        dyds[0] = -1.5*p*v/(s*h*rad);
+        dyds[1] = -1.5*(p/s)*(p*conv/mdot - grav);
+        dyds[2] = 1.5*(p*v/s)*(2.0/mdot + 5*p*conv/mdot -3*grav)/(5*x - 8*v);
+        dyds[3] = (p/s)*(1.0 - exch + 5*pe*(1.5*grav - 1.0/mdot - v*conv)/(5*x - 8*v));
+    }
+
+    double shock_boundary(const double w, State& boundary){
+        const auto geo = geometry(w);
+        double mdot = 1./geo.area_scale;
+        double vff = sqrt(1./geo.radius - units.length*pars.inverse_truncation_radius);
+        boundary[0] = w;
+        boundary[1] = vff;
+        boundary[2] = vff*0.25;
+        boundary[3] = (pars.pressure_ratio_at_shock/(1+pars.pressure_ratio_at_shock))*mdot*0.75*vff;
+        return mdot*0.75*vff*pow(0.25*vff/mdot, 5./3.);
+    }
+
+
 };
 
 }

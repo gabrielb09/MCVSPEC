@@ -48,7 +48,7 @@ class RK45 {
 public:
     using State = typename System::State;
 
-    RK45(System system, const State& y0, const Options& options)
+    RK45(System system, double t0, double tf, const State& y0, const Options& options)
         : func(std::move(system)),
             y(y0),
             y_prev(y0),
@@ -63,6 +63,7 @@ public:
         for(auto& coeff : q){
             coeff = y0;
         }
+        reset(t0, tf, y0);
     }
 
     void reset(double t0, double tf, const State& y0);

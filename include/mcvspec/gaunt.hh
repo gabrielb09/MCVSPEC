@@ -1,4 +1,7 @@
 #pragma once
+
+#include <cmath>
+
 #include "constants.hh"
 
 namespace mcvspec { namespace gaunt{
@@ -16,7 +19,7 @@ namespace mcvspec { namespace gaunt{
 
     inline double gaunt_factor(const double kT){
         const double gamma_sqr = ryd_to_erg/kT;
-        const double log_gam = log10(gamma_sqr);
+        const double log_gam = std::log10(gamma_sqr);
         double p,q;
         if(kT > 1./erg_to_kev){
             int i = (log_gam-gamma_interp[0])/0.1;

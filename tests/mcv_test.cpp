@@ -1,40 +1,41 @@
 #include <iostream>
+#include <array>
 
 #include "Cataclysmic_Variable.hh"
 #include "constants.hh"
+#include "geometry/dipole.hh"
+#include "integration.hh"
+#include "rk45.hh"
+#include "solar_abundance.hh"
 
 int main(){
     using namespace mcvspec;
-    White_Dwarf am_her = White_Dwarf{
-        .mass = 0.62*m_sol,
-        .radius = Mass_to_Radius(0.62*m_sol),
-        .b_field = 13.6e6,
-        .cos_inclination = 0.892,
-        .inverse_mag_radius = 0,
-        .corotation_radius = 0,
-        .distance = 87.92*pc_to_cm
-    };
-    Accretion_Column col = Accretion_Column{
-        .accretion_rate=1.27,
-        .accretion_area=1e15,
+    using abundance::reference_composition;
+    WhiteDwarf am_her = WhiteDwarf(0.62*m_sol, 185.6550283*60, 13.6e6);
+    AccretionColumn<geometry::DipoleGeometry> col = AccretionColumn{
+        .accretion_rate=1.27*1e15,
+        .footprint_area=1e15,
         .metallicity=1,
-        .shock_pressure_ratio=0.75,
-        .sin_mag_colat=0.57
+        .geometry = geometry::DipoleGeometry(0.325)
     };
-    Tolerance tol = Tolerance{
-        .absolute_error=1e-8,
-        .relative_error=1e-6,
-        .kT_grid_spacing=1,
-        .altitude_grid_spacing=0.05
-    };
+    MagneticCataclysmicVariable<geometry::DipoleGeometry> mCV(am_her, col);
+    AccretionEquation ode(mCV, reference_composition<abundance::lodders>);
 
+    std::cout << ode.coeffs.bremsstrahlung << ", " << ode.coeffs.cyclotron << ", " << ode.coeffs.exchange << std::endl;
 
-    Cataclysmic_Variable mCV(am_her, col, tol);
-    std::cout << "Finding shock height" << std::endl;
-    mCV.Find_Shock_Position();
-    std::cout << "Interpolating column" << std::endl;
-    mCV.Build_Column_Profile();
-    mCV.Print_Properties();
+    std::array<double,4> y;
+    double s_s = ode.shock_boundary(0.8, y);
+
+    integration::rk45::RK45 integrate(
+        ode,
+        s_s,
+        0,
+        y,
+        mcvspec::integration::Options{.rtol=1e-8, .atol=1e-10}
+    );
+    while(integrate.step()==integration::Status::success){
+        std::cout << integrate.coordinate() << ", " << integrate.dydt()[0] << ", " << integrate.dydt()[1] << ", " << integrate.dydt()[2] << ", " << integrate.dydt()[3] <<std::endl;
+    }
 
     return 0;
 }
