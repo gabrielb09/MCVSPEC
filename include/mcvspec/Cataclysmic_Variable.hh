@@ -11,10 +11,19 @@
 #include "geometry.hh"
 #include "geometry/dipole.hh"
 #include "gaunt.hh"
+#include "integration.hh"
 #include "mass_radius.hh"
 #include "newton.hh"
 
 namespace mcvspec{
+
+template<typename T>
+concept AccretionEquation =
+    DifferentialEquation<T> &&
+    requires(const T& eq, double w, typename T::State& boundary) {
+        requires ColumnGeometry<std::remove_cvref_t<decltype(eq.geometry)>>;
+        { eq.shock_boundary(w, boundary) } -> std::same_as<double>;
+    };
 
 template<ColumnGeometry Geometry>
 struct AccretionColumn{
@@ -74,15 +83,15 @@ struct WhiteDwarf {
 };
 
 
-template<ColumnGeometry Geometry>
+template<ColumnGeometry Geom>
 struct MagneticCataclysmicVariable {
     WhiteDwarf white_dwarf;
-    AccretionColumn<Geometry> column;
+    AccretionColumn<Geom> column;
     std::optional<double> truncation_radius;
 
     MagneticCataclysmicVariable(
         WhiteDwarf wd,
-        AccretionColumn<Geometry> col,
+        AccretionColumn<Geom> col,
         std::optional<double> r_m=std::nullopt
     )
         :white_dwarf(std::move(wd)),
@@ -92,7 +101,7 @@ struct MagneticCataclysmicVariable {
 
     static double spherical_accretion_b_field(
         const WhiteDwarf& wd,
-        const AccretionColumn<Geometry>& col,
+        const AccretionColumn<Geom>& col,
         double mag_radius,
         double sin2_colat
     ){
@@ -109,17 +118,17 @@ struct MagneticCataclysmicVariable {
 
     static double spherical_accretion_b_field(
         const WhiteDwarf& wd,
-        const AccretionColumn<Geometry>& col,
+        const AccretionColumn<Geom>& col,
         double mag_radius
     )
-    requires std::same_as<Geometry, geometry::DipoleGeometry>
+    requires std::same_as<Geom, geometry::DipoleGeometry>
     {
         return spherical_accretion_b_field(wd,col,mag_radius,col.geometry.u);
     }
 
     static double spherical_accretion_mag_radius(
         const WhiteDwarf& wd,
-        const AccretionColumn<Geometry>& col,
+        const AccretionColumn<Geom>& col,
         double sin2_colat
     ){
         using root_finding::newton::find_root;
@@ -160,6 +169,7 @@ struct MagneticCataclysmicVariable {
         }
         else if(r_m <= 1.0){
             spdlog::error("R_m is < R_wd, consider modeling this as a non-magnetic CV");
+            // TODO: propogate status upwards
         }
 
         return r_m;
@@ -167,9 +177,9 @@ struct MagneticCataclysmicVariable {
 
     static double spherical_accretion_mag_radius(
         const WhiteDwarf& wd,
-        const AccretionColumn<Geometry>& col
+        const AccretionColumn<Geom>& col
     )
-    requires std::same_as<Geometry, geometry::DipoleGeometry>
+    requires std::same_as<Geom, geometry::DipoleGeometry>
     {
         return spherical_accretion_mag_radius(wd, col, col.geometry.u);
     }
@@ -209,17 +219,17 @@ struct Parameters {
     const double pressure_ratio_at_shock;
 };
 
-template<ColumnGeometry Geometry>
-struct AccretionEquation {
+template<ColumnGeometry Geom>
+struct TwoTempAnyGeoAccretion {
     using State = std::array<double,4>;
-    const Geometry geometry;
+    const Geom geometry;
     const Units units;
     const abundance::CompositionPars composition;
     Coefficients coeffs;
     const Parameters pars;
 
-    explicit AccretionEquation(
-        const MagneticCataclysmicVariable<Geometry>& mcv,
+    explicit TwoTempAnyGeoAccretion(
+        const MagneticCataclysmicVariable<Geom>& mcv,
         const abundance::ReferenceComposition abund,
         const double pressure_ratio=0.75
     )
@@ -286,8 +296,8 @@ struct AccretionEquation {
         boundary[3] = (pars.pressure_ratio_at_shock/(1+pars.pressure_ratio_at_shock))*mdot*0.75*vff;
         return mdot*0.75*vff*pow(0.25*vff/mdot, 5./3.);
     }
-
-
 };
+
+static_assert(AccretionEquation<TwoTempAnyGeoAccretion<geometry::DipoleGeometry>>);
 
 }

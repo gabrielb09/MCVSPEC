@@ -58,14 +58,27 @@ struct Result{
     std::size_t steps;
 };
 
-template<DifferentialEquation System>
-auto integrate(
-    const System& system,
+template<typename T>
+concept Integrator = requires(
+    T& integrator,
+    typename T::Equation& system,
     double t0,
+    double tf,
     double t1,
-    const typename System::State& y0,
-    const Options& options
-) -> Result<typename System::State>;
-
+    double dt,
+    const typename T::State& y,
+    typename T::State& out
+){
+    { integrator.reset(t0, tf, y) } -> std::same_as<void>;
+    { integrator.reset(t0, tf, dt, y) } -> std::same_as<void>;
+    { integrator.set_system(system) } -> std::same_as<void>;
+    { integrator.step() } -> std::same_as<Status>;
+    { integrator.interpolate(t1) } -> std::same_as<typename T::State>;
+    { integrator.interpolate(t1, out) } -> std::same_as<void>;
+    { integrator.coordinate() } -> std::same_as<double>;
+    { integrator.state() } -> std::same_as<const typename T::State&>;
+    { integrator.dydt() } -> std::same_as<const typename T::State&>;
+    { integrator.dydt(out) } -> std::same_as<void>;
+};
 
 }}

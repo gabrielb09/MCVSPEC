@@ -6,6 +6,7 @@
 #include "geometry/dipole.hh"
 #include "integration.hh"
 #include "rk45.hh"
+#include "shock_height.hh"
 #include "solar_abundance.hh"
 
 int main(){
@@ -19,9 +20,7 @@ int main(){
         .geometry = geometry::DipoleGeometry(0.325)
     };
     MagneticCataclysmicVariable<geometry::DipoleGeometry> mCV(am_her, col);
-    AccretionEquation ode(mCV, reference_composition<abundance::lodders>);
-
-    std::cout << ode.coeffs.bremsstrahlung << ", " << ode.coeffs.cyclotron << ", " << ode.coeffs.exchange << std::endl;
+    TwoTempAnyGeoAccretion ode(mCV, reference_composition<abundance::lodders>);
 
     std::array<double,4> y;
     double s_s = ode.shock_boundary(0.8, y);
@@ -33,9 +32,9 @@ int main(){
         y,
         mcvspec::integration::Options{.rtol=1e-8, .atol=1e-10}
     );
-    while(integrate.step()==integration::Status::success){
-        std::cout << integrate.coordinate() << ", " << integrate.dydt()[0] << ", " << integrate.dydt()[1] << ", " << integrate.dydt()[2] << ", " << integrate.dydt()[3] <<std::endl;
-    }
+
+    double wf = find_landing_coordinate(ode, integrate, 0.8);
+    std::cout << (mCV.column.geometry.radial_coordinate(wf)-1)*ode.units.length << std::endl;
 
     return 0;
 }

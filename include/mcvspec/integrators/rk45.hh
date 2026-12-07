@@ -47,6 +47,9 @@ template<DifferentialEquation System>
 class RK45 {
 public:
     using State = typename System::State;
+    using Equation = System;
+
+    Options options;
 
     RK45(System system, double t0, double tf, const State& y0, const Options& options)
         : func(std::move(system)),
@@ -94,8 +97,6 @@ private:
     mutable std::array<State,tableau::p[0].size()> q;
     mutable bool interpolant_current = false;
     State y_trial{};
-
-    Options options;
 };
 
 template<DifferentialEquation System>
