@@ -9,7 +9,7 @@
 
 
 namespace mcvspec {
-
+/*
 Cataclysmic_Variable::Cataclysmic_Variable(White_Dwarf wd, Accretion_Column col, Tolerance tol):
     white_dwarf(wd),
     accretion_column(col),
@@ -366,5 +366,5 @@ void Cataclysmic_Variable::Print_Properties() const{
     cout << " shock temperature:  " << ion_temperature[0] << " keV" << endl;
     cout << " density:            " <<  electron_density[0] << " --> " << electron_density[electron_density.size()-1] <<  " e-/cm3" << endl;
 }
-
+*/
 }

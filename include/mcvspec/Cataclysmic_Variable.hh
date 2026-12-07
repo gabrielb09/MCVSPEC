@@ -4,6 +4,8 @@
 #include <optional>
 #include <utility>
 
+#include "spdlog/spdlog.h"
+
 #include "abundance.hh"
 #include "constants.hh"
 #include "geometry.hh"
@@ -147,7 +149,20 @@ struct MagneticCataclysmicVariable {
         };
 
         root_finding::Options opts{.tol=1e-4};
-        return find_root(root_err, derr_dr, std::pow(a, 1.0/7.0), opts)*wd.radius;
+        double r_m = find_root(root_err, derr_dr, std::pow(a, 1.0/7.0), opts)*wd.radius;
+
+        if(r_m > 1.0/col.geometry.u){
+            spdlog::warn(
+                "R_m exceedes geometric limit for u={:.03d}, setting R_m to 1/u",
+                col.geometry.u
+            );
+            r_m = 1.0/col.geometry.u;
+        }
+        else if(r_m <= 1.0){
+            spdlog::error("R_m is < R_wd, consider modeling this as a non-magnetic CV");
+        }
+
+        return r_m;
     }
 
     static double spherical_accretion_mag_radius(
@@ -250,7 +265,7 @@ struct AccretionEquation {
         const double coulomb_log = 0.5*std::log(coulomb_log_coeff*kT_cgs*kT_cgs/ne_cgs);
 
         const double cyc = (coeffs.cyclotron/gff)*pe*pe*v*v*v*h*std::pow(v*v/h, 0.425);
-        const double rad = coeffs.bremsstrahlung*gff*std::sqrt(pe/(h*h*h*v*v*v))*(1+cyc);
+        const double rad = coeffs.bremsstrahlung*gff*std::sqrt(pe*mdot*mdot*mdot/(v*v*v))*(1+cyc);
         const double exch = (coeffs.exchange*coulomb_log/(coeffs.bremsstrahlung*gff))*(composition.charge*(p-pe)/pe - 1.0)/(pe*v*h*(1+cyc)); // ratio of exchange to radiation
         const double grav = 0.5*geo.radial_projection/(geo.radius*geo.radius)/rad;
         const double conv = v*geo.convergence/(h*rad);
@@ -261,7 +276,7 @@ struct AccretionEquation {
         dyds[3] = (p/s)*(1.0 - exch + 5*pe*(1.5*grav - 1.0/mdot - v*conv)/(5*x - 8*v));
     }
 
-    double shock_boundary(const double w, State& boundary){
+    double shock_boundary(const double w, State& boundary) const {
         const auto geo = geometry(w);
         double mdot = 1./geo.area_scale;
         double vff = sqrt(1./geo.radius - units.length*pars.inverse_truncation_radius);

@@ -3,17 +3,18 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(mcvspec VERSION 2.0.0)
+project(MCVSPEC LANGUAGES CXX VERSION 2.0.0)
 
+find_package(spdlog REQUIRED)
 
 cmake_minimum_required(VERSION 3.16)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(MCVSPEC LANGUAGES CXX VERSION 2.0.0)
-
 add_library(mcvspec STATIC source/Cataclysmic_Variable.cpp)
 
 target_compile_features(mcvspec PUBLIC cxx_std_20)
+
+target_link_libraries(mcvspec PUBLIC spdlog::spdlog)
 
 target_include_directories(mcvspec PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/include/mcvspec
