@@ -18,6 +18,7 @@ struct Bounds{
 
 struct Options{
     double tol;
+    unsigned int max_itter;
 };
 
 }}

@@ -11,10 +11,13 @@ namespace newton {
 template<ScalarFunction Func, ScalarFunction Deriv>
 inline double find_root(Func& f, Deriv& df_dx, double x, const Options& opts){
     double dx;
-    do{
+    for(unsigned int itter=0; itter<opts.max_itter; ++itter){
         dx = f(x)/df_dx(x);
         x -= dx;
-    }while(std::abs(dx) > opts.tol);
+        if(std::abs(dx) > opts.tol){
+            break;
+        }
+    }
     return x - f(x)/df_dx(x);
 }
 
