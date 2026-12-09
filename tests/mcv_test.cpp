@@ -8,6 +8,7 @@
 #include "rk45.hh"
 #include "shock_height.hh"
 #include "solar_abundance.hh"
+#include "status.hh"
 
 int main(){
     using namespace mcvspec;
@@ -33,8 +34,8 @@ int main(){
         mcvspec::integration::Options{.rtol=1e-8, .atol=1e-10}
     );
 
-    double wf = find_landing_coordinate(ode, integrate, 0.8);
-    std::cout << (mCV.column.geometry.radial_coordinate(wf)-1)*ode.units.length << std::endl;
+    Result wf = find_landing_coordinate(ode, integrate, 0.8);
+    std::cout << (mCV.column.geometry.radial_coordinate(wf.payload)-1)*ode.units.length << std::endl;
 
     return 0;
 }

@@ -12,13 +12,20 @@ concept ScalarFunction =
 
 namespace root_finding{
 
+enum class Status{
+    success=0,
+    failure=1,
+    max_iter_reached=2,
+    no_solution=3
+};
+
 struct Bounds{
     double upper, lower;
 };
 
 struct Options{
     double tol;
-    unsigned int max_itter;
+    unsigned int max_iter;
 };
 
 }}

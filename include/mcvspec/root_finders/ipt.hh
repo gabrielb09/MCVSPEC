@@ -28,9 +28,9 @@ inline double find_root(Func& func, Bounds& bounds, const Options& opts){
 template<ScalarFunction Func>
 inline double find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options& opts){
     double r0 = bounds.upper-bounds.lower;
-    unsigned int itter=0;
+    unsigned int iter=0;
 
-    while(bounds.upper-bounds.lower > 2*opts.tol && itter<opts.max_itter;){
+    while(bounds.upper-bounds.lower > 2*opts.tol && iter<opts.max_iter){
         const double bisection = 0.5*(bounds.upper+bounds.lower);
         const double regula_falsi = (fvals.upper*bounds.lower - fvals.lower*bounds.upper)/(fvals.upper - fvals.lower);
         const double diff = bisection-regula_falsi;
@@ -58,7 +58,7 @@ inline double find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options
             bounds.lower = new_bound;
             fvals.lower = new_val;
         }
-        ++itter;
+        ++iter;
     }
     return (bounds.upper+bounds.lower)/2;
 }
