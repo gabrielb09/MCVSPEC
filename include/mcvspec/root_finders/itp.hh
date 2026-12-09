@@ -17,15 +17,6 @@ constexpr double k2 = 2;
 constexpr double n0 = 1;
 
 template<ScalarFunction Func>
-inline double find_root(Func& func, Bounds& bounds, const Options& opts){
-    Bounds fvals{
-        .upper=func(bounds.upper),
-        .lower=func(bounds.lower)
-    };
-    return find_root(func, bounds, fvals, opts);
-}
-
-template<ScalarFunction Func>
 inline double find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options& opts){
     double r0 = bounds.upper-bounds.lower;
     unsigned int iter=0;
@@ -61,6 +52,15 @@ inline double find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options
         ++iter;
     }
     return (bounds.upper+bounds.lower)/2;
+}
+
+template<ScalarFunction Func>
+inline double find_root(Func& func, Bounds& bounds, const Options& opts){
+    Bounds fvals{
+        .upper=func(bounds.upper),
+        .lower=func(bounds.lower)
+    };
+    return find_root(func, bounds, fvals, opts);
 }
 
 }}}

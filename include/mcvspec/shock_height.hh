@@ -6,6 +6,7 @@
 
 #include "Cataclysmic_Variable.hh"
 #include "integration.hh"
+#include "root_finders/itp.hh"
 #include "root_finding.hh"
 #include "status.hh"
 
@@ -63,7 +64,7 @@ inline Result<double, integration::Status> find_landing_coordinate(
 // 1. a point is found with r_l > 1.0, in which case we have bracketed the solution
 // 2. the upper limit on r_l is determined to be < 1.0 in which case there is no solution
 template<AccretionEquation Equation, integration::Integrator IntegratorType>
-inline Result<root_finding::Bounds, root_finding::Status> Bracket_Shock_Position(
+inline Result<root_finding::Bounds, root_finding::Status> bracket_shock_position(
     const Equation& hydro_eq,
     IntegratorType& integrator,
     const root_finding::Options opts,
@@ -155,12 +156,15 @@ inline Result<root_finding::Bounds, root_finding::Status> Bracket_Shock_Position
         }
 
         // make sure hs_new is not too close to any of the previous shock heights
-        // if it is, sample midpoint of interval with larger slope to reduce
-        // upper limit
+        // if it is, sample midpoint of interval with larger slope to reduce upper limit
         if((std::abs(hs_new - shock_height[0]) < opts.tol)||
            (std::abs(hs_new - shock_height[1]) < opts.tol)||
            (std::abs(hs_new - shock_height[2]) < opts.tol))
         {
+            spdlog::info(
+                "Quadratic vertex is close to an existing sample, "
+                "selecting midpoint instead."
+            );
             if(upper_lim2 > upper_lim1){
                 hs_new = 0.5*(shock_height[0] + shock_height[1]);
             }
@@ -229,6 +233,35 @@ inline Result<root_finding::Bounds, root_finding::Status> Bracket_Shock_Position
         }
     }
     return Result{.status = root_finding::Status::max_iter_reached};
+}
+
+// find shock height with ipt
+template<AccretionEquation Equation, integration::Integrator IntegratorType>
+inline Result<double, root_finding::Status> find_shock_height(
+    const Equation& hydro_eq,
+    IntegratorType& integrator,
+    root_finding::Bounds bracket,
+    const root_finding::Options opts
+){
+    using root_finding::itp::find_root;
+    using Result = mcvspec::Result<double, root_finding::Status>;
+    // TODO: add error handling to find_root
+
+    const auto& geo = hydro_eq.geometry;
+    auto landing_height = [&](double h) -> double {
+        auto res = find_landing_coordinate(
+            hydro_eq,
+            integrator,
+            geo.flow_coordinate(1.0 + h)
+        );
+        if(!res){
+            return -1.0;
+        }
+        return geo.radial_coordinate(res.payload) - 1.0;
+    };
+
+    return Result{.payload=find_root(landing_height, bracket, opts)};
+
 }
 
 }

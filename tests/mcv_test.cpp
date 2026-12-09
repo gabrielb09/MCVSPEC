@@ -42,11 +42,14 @@ int main(){
     const double r_base = (mCV.column.geometry.radial_coordinate(wf.payload)-1)*ode.units.length;
     spdlog::info("A column starting at {} cm cools at {} cm", r_shock, r_base);
 
-    Result res = Bracket_Shock_Position(ode, integrate, mcvspec::root_finding::Options{.tol=1e-6, .max_iter=1000000});
+    Result res = bracket_shock_position(ode, integrate, mcvspec::root_finding::Options{.tol=1e-6, .max_iter=1000000});
     spdlog::info("Bracket terminated with status {}", static_cast<int>(res.status));
     if(res){
         spdlog::info("Shock height is between {} and {}", res.payload.lower, res.payload.upper);
     }
+
+    double h_s = find_shock_height(ode, integrate, res.payload, mcvspec::root_finding::Options{.tol=1e-6, .max_iter=1000000}).payload;
+    spdlog::info("Shock height is {}", h_s);
 
     return 0;
 }
