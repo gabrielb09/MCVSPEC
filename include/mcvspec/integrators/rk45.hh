@@ -51,8 +51,8 @@ public:
 
     Options options;
 
-    RK45(System system, double t0, double tf, const State& y0, const Options& options)
-        : func(std::move(system)),
+    RK45(System& system, double t0, double tf, const State& y0, const Options& options)
+        : func(system),
             y(y0),
             y_prev(y0),
             y_trial(y0),
@@ -71,7 +71,7 @@ public:
 
     void reset(double t0, double tf, const State& y0);
     void reset(double t0, double tf, double dt0, const State& y0);
-    void set_system(System eq);
+    const System& system() const noexcept{ return func; }
 
     Status step();
 
@@ -89,7 +89,7 @@ private:
     void compute_interpolant() const;
     double error() const;
 
-    System func;
+    const System& func;
     double t, t_prev, t_end, dt;
     State y{}, y_prev{};
 
@@ -162,12 +162,6 @@ void RK45<System>::reset(double t0, double tf, double dt0, const State& y0){
     interpolant_current=false;
 
     dt = std::copysign(dt0, t_end-t);
-}
-
-template<DifferentialEquation System>
-void RK45<System>::set_system(System system) {
-    func = std::move(system);
-    interpolant_current = false;
 }
 
 

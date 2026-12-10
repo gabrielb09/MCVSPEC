@@ -22,8 +22,10 @@ private:
 int main(){
     using namespace mcvspec::integration;
 
+    TestEq sho = TestEq(1,1);
+
     rk45::RK45 spring(
-        TestEq(1,1),
+        sho,
         0,10,
         std::array<double, 2>{1,0},
         mcvspec::integration::Options{.rtol=1e-8, .atol=1e-10}

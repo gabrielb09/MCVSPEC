@@ -25,6 +25,11 @@ concept AccretionEquation =
         { eq.shock_boundary(w, boundary) } -> std::same_as<double>;
     };
 
+template<typename T>
+concept AccretionIntegrator =
+    integration::Integrator<T> &&
+    AccretionEquation<typename T::Equation>;
+
 template<ColumnGeometry Geometry>
 struct AccretionColumn{
     double accretion_rate;
