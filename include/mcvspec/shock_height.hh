@@ -83,7 +83,7 @@ inline Result<root_finding::Bounds, root_finding::Status> bracket_shock_position
             integrator,
             geo.flow_coordinate(1.0 + h)
         );
-        if(!res){
+        if(!res.status()){
             return res;
         }
         res.payload = geo.radial_coordinate(res.payload) - 1.0;
@@ -99,11 +99,11 @@ inline Result<root_finding::Bounds, root_finding::Status> bracket_shock_position
     shock_height[2] = 2*dr0;
 
     auto res = landing_height(shock_height[0]);
-    if(!res){ return Result{.status=root_finding::Status::failure}; }
+    if(!res.status()){ return Result{.status=root_finding::Status::failure}; }
     base_height[0] = res.payload;
     for(std::size_t i=1; i<3; ++i){
         res = landing_height(shock_height[i]);
-        if(!res){ return Result{.status=root_finding::Status::failure}; }
+        if(!res.status()){ return Result{.status=root_finding::Status::failure}; }
         base_height[i] = res.payload;
         if(base_height[i] > 0){
             spdlog::info("Bracketed shock height: {} < h_s < {}", shock_height[i-1], shock_height[i]);
@@ -179,7 +179,7 @@ inline Result<root_finding::Bounds, root_finding::Status> bracket_shock_position
 
 
         auto res = landing_height(hs_new);
-        if(!res){ return Result{.status=root_finding::Status::failure}; }
+        if(!res.status()){ return Result{.status=root_finding::Status::failure}; }
         const double hb_new = res.payload;
         if(hb_new >= 0){ // root bracketed!
             Bounds bounds{.upper = hs_new};
