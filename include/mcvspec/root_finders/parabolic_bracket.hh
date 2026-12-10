@@ -31,11 +31,11 @@ inline Result<Bounds, Status> bracket_root(
     // startup: populate f(x) array and check for any inadvertant root crossing
     // or zeros along the way
     auto res = func(x[0]);
-    if(!res.status()){ return Result{.status=Status::failure}; }
+    if(!res.success()){ return Result{.status=Status::failure}; }
     f[0] = res.payload;
     for(std::size_t i=1; i<3; ++i){
         res = func(x[i]);
-        if(!res.status()){ return Result{.status=Status::failure}; }
+        if(!res.success()){ return Result{.status=Status::failure}; }
         f[i] = res.payload;
         if(f[i] > 0){
             spdlog::info("bracket_root: Bracketed function: {} < root < {}", x[i-1], x[i]);
@@ -115,7 +115,7 @@ inline Result<Bounds, Status> bracket_root(
 
 
         auto res = func(x_new);
-        if(!res.status()){ return Result{.status=root_finding::Status::failure}; }
+        if(!res.success()){ return Result{.status=root_finding::Status::failure}; }
         const double f_new = res.payload;
         // root has been bracketed, find and return correct bracket
         if(f_new >= 0){
