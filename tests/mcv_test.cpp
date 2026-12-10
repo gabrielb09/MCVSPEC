@@ -44,7 +44,7 @@ int main(){
 
     Result res = bracket_shock_position(ode, integrate, mcvspec::root_finding::Options{.tol=1e-6, .max_iter=1000000});
     spdlog::info("Bracket terminated with status {}", static_cast<int>(res.status));
-    if(res){
+    if(res.success()){
         spdlog::info("Shock height is between {} and {}", res.payload.lower, res.payload.upper);
     }
 

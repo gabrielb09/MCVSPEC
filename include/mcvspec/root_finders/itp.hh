@@ -2,7 +2,10 @@
 
 #include <cmath>
 
+#include "spdlog/spdlog.h"
+
 #include "root_finding.hh"
+#include "status.hh"
 
 namespace mcvspec{ namespace root_finding{
 namespace itp {
@@ -17,7 +20,9 @@ constexpr double k2 = 2;
 constexpr double n0 = 1;
 
 template<ScalarFunction Func>
-inline double find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options& opts){
+inline Result<double, Status> find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options& opts){
+    using ResultType = Result<double, Status>;
+
     double r0 = bounds.upper-bounds.lower;
     unsigned int iter=0;
 
@@ -37,9 +42,13 @@ inline double find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options
 
         r0 *= 0.5;
 
-        const double new_val = func(new_bound);
+        const Result new_val = func(new_bound);
+        if(!new_val.success()){
+            return ResultType{.status=Status::failure};
+        }
         if(new_val == 0.0){
-            return new_bound;
+            spdlog::warn("ITP: Found exact root while itterating.");
+            return ResultType{.payload=new_bound, .status=Status::success};
         }
         else if(std::signbit(new_val) == std::signbit(fvals.upper)){
             bounds.upper = new_bound;
@@ -51,14 +60,24 @@ inline double find_root(Func& func, Bounds& bounds, Bounds& fvals, const Options
         }
         ++iter;
     }
-    return (bounds.upper+bounds.lower)/2;
+    return ResultType{.payload=(bounds.upper+bounds.lower)/2, .status=Status::success};
 }
 
 template<ScalarFunction Func>
-inline double find_root(Func& func, Bounds& bounds, const Options& opts){
+inline Result<double, Status> find_root(Func& func, Bounds& bounds, const Options& opts){
+    using ResultType = Result<double, Status>;
+
+    const Result upper_eval = func(bounds.upper);
+    if(!upper_eval.success()){
+        return ResultType{.status=Status::failure};
+    }
+    const Result lower_eval = func(bounds.lower);
+    if(!lower_eval.success()){
+        return ResultType{.status=Status::failure};
+    }
     Bounds fvals{
-        .upper=func(bounds.upper),
-        .lower=func(bounds.lower)
+        .upper=upper_eval,
+        .lower=lower_eval
     };
     return find_root(func, bounds, fvals, opts);
 }

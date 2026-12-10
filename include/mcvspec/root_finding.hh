@@ -2,12 +2,15 @@
 
 #include <concepts>
 
+#include "status.hh"
+
 namespace mcvspec{
 
 template<typename T>
 concept ScalarFunction =
     requires(const T& func, double x) {
-        { func(x) } -> std::same_as<double>;
+        requires Status<decltype(func(x).status)>;
+        { func(x) } -> std::same_as<Result<double, decltype(func(x).status)>>;
     };
 
 namespace root_finding{

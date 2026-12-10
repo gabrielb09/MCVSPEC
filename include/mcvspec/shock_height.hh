@@ -248,19 +248,17 @@ inline Result<double, root_finding::Status> find_shock_height(
     // TODO: add error handling to find_root
 
     const auto& geo = hydro_eq.geometry;
-    auto landing_height = [&](double h) -> double {
+    auto landing_height = [&](double h) {
         auto res = find_landing_coordinate(
             hydro_eq,
             integrator,
             geo.flow_coordinate(1.0 + h)
         );
-        if(!res){
-            return -1.0;
-        }
-        return geo.radial_coordinate(res.payload) - 1.0;
+        res.payload = geo.radial_coordinate(res.payload) - 1.0;
+        return res;
     };
 
-    return Result{.payload=find_root(landing_height, bracket, opts)};
+    return find_root(landing_height, bracket, opts);
 
 }
 
