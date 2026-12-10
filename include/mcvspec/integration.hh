@@ -78,7 +78,7 @@ concept Integrator = requires(
     { integrator.step() } -> std::same_as<Status>;
     { integrator.interpolate(t1) } -> std::same_as<typename T::State>;
     { integrator.interpolate(t1, out) } -> std::same_as<void>;
-    { const_integrator.system() } -> std::same_as<const typename T::Equation&>;
+    { const_integrator.system } -> std::same_as<const typename T::Equation&>;
     { integrator.coordinate() } -> std::same_as<double>;
     { integrator.state() } -> std::same_as<const typename T::State&>;
     { integrator.dydt() } -> std::same_as<const typename T::State&>;
