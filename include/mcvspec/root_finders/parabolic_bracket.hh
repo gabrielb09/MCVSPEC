@@ -39,6 +39,7 @@ inline Result<Bounds, Status> bracket_root(
         f[i] = res.payload;
         if(f[i] > 0){
             spdlog::info("bracket_root: Bracketed function: {} < root < {}", x[i-1], x[i]);
+            spdlog::info("bracket_root: Bracketed function: {} < f(x) < {}", f[i-1], f[i]);
             return Result{
                 .payload = {.upper=x[i], .lower = x[i-1]},
                 .status = Status::success
@@ -119,19 +120,19 @@ inline Result<Bounds, Status> bracket_root(
         const double f_new = res.payload;
         // root has been bracketed, find and return correct bracket
         if(f_new >= 0){
-            Bounds bounds{.upper = f_new};
+            Bounds bounds{.upper = x_new};
             if(f_new==0){
                 spdlog::warn("bracket_root: Found exact shock height while bracketing!");
-                bounds.lower = f_new;
+                bounds.lower = x_new;
             }
             else if(f_new > f[2]){
-                bounds.lower = f[2];
+                bounds.lower = x[2];
             }
             else if(f_new > f[1]){
-                bounds.lower = f[1];
+                bounds.lower = x[1];
             }
             else if(f_new > f[0]){
-                bounds.lower = f[0];
+                bounds.lower = x[0];
             }
             else{
                 // we should never reach here, would require all three points to be
@@ -145,6 +146,7 @@ inline Result<Bounds, Status> bracket_root(
                 bounds.lower,
                 bounds.upper
             );
+            spdlog::info("bracket_root: Bracketed f(x): {} < f(x) < {}", f[0], f[2]);
             return Result{.payload=bounds, .status=root_finding::Status::success};
         }
 
