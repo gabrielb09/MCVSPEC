@@ -24,6 +24,7 @@ enum class Status{
 
 struct Bounds{
     double upper, lower;
+    double upper_func, lower_func;
 };
 
 struct Options{
