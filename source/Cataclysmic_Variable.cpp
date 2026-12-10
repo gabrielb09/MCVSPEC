@@ -1,4 +1,4 @@
-#include "Cataclysmic_Variable.hh"
+#include "cataclysmic_variable.hh"
 #include "constants.hh"
 #include "integration.hh"
 #include <array>

@@ -2,7 +2,7 @@
 
 #include "spdlog/spdlog.h"
 
-#include "Cataclysmic_Variable.hh"
+#include "cataclysmic_variable.hh"
 #include "constants.hh"
 #include "geometry/dipole.hh"
 #include "integration.hh"
