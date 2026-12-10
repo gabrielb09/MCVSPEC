@@ -47,7 +47,7 @@ inline Result<double, Status> find_root(Func& func, Bounds& bounds, Bounds& fval
             return ResultType{.status=Status::failure};
         }
         if(new_val == 0.0){
-            spdlog::warn("ITP: Found exact root while itterating.");
+            spdlog::warn("itp::find_root: Found exact root while itterating.");
             return ResultType{.payload=new_bound, .status=Status::success};
         }
         else if(std::signbit(new_val) == std::signbit(fvals.upper)){
@@ -60,7 +60,9 @@ inline Result<double, Status> find_root(Func& func, Bounds& bounds, Bounds& fval
         }
         ++iter;
     }
-    return ResultType{.payload=(bounds.upper+bounds.lower)/2, .status=Status::success};
+    const double x_root = (bounds.upper+bounds.lower)/2;
+    spdlog::info("itp::find_root: Root found at x={} f(x)<={}", x_root, fvals.upper);
+    return ResultType{.payload=x_root, .status=Status::success};
 }
 
 template<ScalarFunction Func>

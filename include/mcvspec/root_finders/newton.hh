@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "spdlog/spdlog.h"
+
 #include "root_finding.hh"
 
 namespace mcvspec{ namespace root_finding{
@@ -29,6 +31,8 @@ inline Result<double, Status> find_root(Func& f, Deriv& df_dx, double x, const O
     if(!f_eval.success()||!df_eval.success()){
         return ResultType{.status=Status::failure};
     }
+    const double x_root = x - f_eval/df_eval;
+    spdlog::info("newton::find_root: Root found at x={} f(x)<={}", x_root, f_eval);
     return ResultType{.payload = x - f_eval/df_eval, .result=Status::success};
 }
 
