@@ -86,7 +86,7 @@ inline Result<double, root_finding::Status> find_shock_height(
 
     auto bracket = root_finding::bracket_root(base_height, 0., 0.01, opts);
 
-    return find_root(base_height, bracket, opts);
+    return find_root(base_height, bracket.payload.x, bracket.payload.f, opts);
 
 }
 

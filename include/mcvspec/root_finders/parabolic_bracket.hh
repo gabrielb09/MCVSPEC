@@ -12,14 +12,14 @@ namespace mcvspec { namespace root_finding {
 // Bracket a function with a quadratic approximation
 // assumes that function is concave down
 template<ScalarFunction Function>
-inline Result<Bounds, Status> bracket_root(
+inline Result<FunctionBounds, Status> bracket_root(
     Function& func,
     const double x0,
     const double dx0,
     const Options opts
 ){
     assert(dx0>0);
-    using Result = mcvspec::Result<Bounds, Status>;
+    using Result = mcvspec::Result<FunctionBounds, Status>;
 
     std::array<double, 3> x;
     std::array<double, 3> f;
@@ -40,15 +40,23 @@ inline Result<Bounds, Status> bracket_root(
         if(f[i] > 0){
             spdlog::info("bracket_root: Bracketed function: {} < root < {}", x[i-1], x[i]);
             spdlog::info("bracket_root: Bracketed function: {} < f(x) < {}", f[i-1], f[i]);
+            FunctionBounds bounds{
+                .x={.upper=x[i], .lower=x[i-1]},
+                .f={.upper=f[i], .lower=f[i-1]}
+            };
             return Result{
-                .payload = {.upper=x[i], .lower = x[i-1]},
+                .payload = bounds,
                 .status = Status::success
             };
         }
         if(f[i]==0){
             spdlog::warn("bracket_root: Found root while bracketing!");
+            FunctionBounds bounds{
+                .x={.upper=x[i], .lower=x[i]},
+                .f={.upper=f[i], .lower=f[i]}
+            };
             return Result{
-                .payload = {.upper=x[i], .lower = x[i]},
+                .payload = bounds,
                 .status = Status::success
             };
         }
@@ -120,36 +128,39 @@ inline Result<Bounds, Status> bracket_root(
         const double f_new = res.payload;
         // root has been bracketed, find and return correct bracket
         if(f_new >= 0){
-            Bounds bounds{.upper = x_new, .upper_func = f_new};
+            Bounds xbounds{.upper = x_new};
+            Bounds fbounds{.upper = f_new};
             if(f_new==0){
                 spdlog::warn("bracket_root: Found exact shock height while bracketing!");
-                bounds.lower = x_new; bounds.lower_func = f_new;
+                xbounds.lower = x_new; fbounds.lower = f_new;
             }
             else if(f_new > f[2]){
-                bounds.lower = x[2]; bounds.lower_func = f[2];
+                xbounds.lower = x[2]; fbounds.lower = f[2];
             }
             else if(f_new > f[1]){
-                bounds.lower = x[1]; bounds.lower_func = f[1];
+                xbounds.lower = x[1]; fbounds.lower = f[1];
             }
             else if(f_new > f[0]){
-                bounds.lower = x[0]; bounds.lower_func = f[0];
+                xbounds.lower = x[0]; fbounds.lower = f[0];
             }
             else{
                 // we should never reach here, would require all three points to be
                 // on the wrong side of the f(x) curve
                 spdlog::error("bracket_root: Overshot the root while bracketing f(x)");
-                bounds.lower = f_new; bounds.lower_func = f_new;
+                xbounds.lower = f_new; fbounds.lower = f_new;
+                FunctionBounds bounds{.x=xbounds, .f=fbounds};
                 return Result{.payload=bounds, .status=root_finding::Status::failure};
             }
             spdlog::info(
                 "bracket_root: Bracketed f(x): {} < root < {}",
-                bounds.lower,
-                bounds.upper
+                xbounds.lower,
+                xbounds.upper
             );
             spdlog::info("bracket_root: Bracketed f(x): {} < f(x) < {}",
-                bounds.lower_func,
-                bounds.upper_func
+                fbounds.lower,
+                fbounds.upper
             );
+            FunctionBounds bounds{.x=xbounds, .f=fbounds};
             return Result{.payload=bounds, .status=root_finding::Status::success};
         }
 
