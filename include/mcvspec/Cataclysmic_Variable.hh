@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cassert>
+#include <cmath>
 #include <optional>
 #include <utility>
 
@@ -20,9 +21,15 @@ namespace mcvspec{
 template<typename T>
 concept AccretionEquation =
     DifferentialEquation<T> &&
-    requires(const T& eq, double w, typename T::State& boundary) {
+    requires(
+        const T& eq, double w,
+        typename T::State& boundary,
+        const typename T::State& state
+    ) {
         requires ColumnGeometry<std::remove_cvref_t<decltype(eq.geometry)>>;
         { eq.shock_boundary(w, boundary) } -> std::same_as<double>;
+        { eq.differential_emission_measure(w, state) } -> std::same_as<double>;
+        { eq.electron_temperature(state) } -> std::same_as<double>;
     };
 
 template<typename T>
@@ -300,6 +307,44 @@ struct TwoTempAnyGeoAccretion {
         boundary[2] = vff*0.25;
         boundary[3] = (pars.pressure_ratio_at_shock/(1+pars.pressure_ratio_at_shock))*mdot*0.75*vff;
         return mdot*0.75*vff*pow(0.25*vff/mdot, 5./3.);
+    }
+
+    double differential_emission_measure(const double s, const State& state) const {
+        const double& w = state[0];
+        const double& x = state[1];
+        const double& v = state[2];
+        const double& pe = state[3];
+
+        const GeometryState geo = geometry(w);
+        const double& h = geo.longitudinal_scale;
+        const double& area = geo.area_scale;
+        const double mdot = 1./area;
+
+
+        const double n_e = (mdot/v)*pars.e_per_gram*units.mass;
+        const double f_H = 1/composition.abundance; // abundance is relative to hydrogen
+        const double n_H = (n_e/composition.charge)*f_H;
+
+        const double ne_cgs = n_e/units.volume;
+        const double kT_cgs = units.pressure*pe/ne_cgs;
+        const double gff = gaunt::gaunt_factor(kT_cgs);
+        const double cyc = (coeffs.cyclotron/gff)*pe*pe*v*v*v*h*std::pow(v*v/h, 0.425);
+        const double rad = coeffs.bremsstrahlung*gff*std::sqrt(pe*mdot*mdot*mdot/(v*v*v))*(1+cyc);
+
+        const double dV = std::abs(-1.5*(x-v)*v/(s*rad)); // h*area*abs(dw_ds) but area*mdot = 1
+
+        return n_e*n_H*dV;
+    }
+
+    double electron_temperature(const State& state) const {
+        const double& w = state[0];
+        const double& v = state[2];
+        const double& pe = state[3];
+
+        const double mdot = 1./geometry(w).area_scale;
+
+        const double n_e = (mdot/v)*pars.e_per_gram*units.mass;
+        return pe/n_e;
     }
 };
 
