@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cassert>
-#include <memory>
 
 #include "spdlog/spdlog.h"
 
@@ -62,41 +61,66 @@ constexpr double eval(
         return coeffs[0] + t*b1 - b2;
 }
 
+
 template<std::size_t size>
 constexpr std::array<double, size-1> derivative(
     const std::array<double, size>& coeffs
-) {
+){
     static_assert(size > 1);
 
-    std::array<double, size-1> derivative{};
-    derivative[size-1] = 2*(size-1)*coeffs[size-1];
-    for (std::size_t i = size-2; i > 0; --i) {
-        derivative[i-1] = 2.0*i*coeffs[i] + derivative[i+1];
+    std::array<double, size-1> deriv;
+    deriv[size-2] = 2.0*(size-1)*coeffs[size-1];
+    if constexpr (size>2){
+        deriv[size-3] = 2.0*(size-2)*coeffs[size-2];
     }
-    derivative[0] *= 0.5;
+    if constexpr (size>3){
+        for(int i=deriv.size()-3; i>=0; --i){
+            deriv[i] = 2*(i+1)*coeffs[i+1] + deriv[i+2];
+        }
+    }
 
-    return derivative;
+    deriv[0] *= 0.5;
+
+    return deriv;
 }
 
-inline unsigned int linear_roots(
-    const std::array<double, 2>& coeffs,
-    std::shared_ptr<double> roots
-) {
-    assert(coeffs[1]>0);
+template<std::size_t size>
+constexpr std::array<double, size-2> second_derivative(
+    const std::array<double, size>& coeffs
+){
+    static_assert(size > 2);
 
-    const double t = -coeffs[0]/coeffs[1];
-    if(std::abs(t)<=1){
-        roots[0] = t;
-        return 1;
+    std::array<double, size-2> deriv;
+    std::array<double, 2> sum{};
+
+    constexpr int n = size-3;
+
+    sum[n%2] = (n+2)*coeffs[n+2];
+    deriv[n] = 4.0*(n+1)*sum[n%2];
+
+    if constexpr (size > 3) {
+        sum[(n-1)%2] = (n+1)*coeffs[n+1];
+        deriv[n-1] = 4.0*n*sum[(n-1)%2];
     }
-    return 0;
+
+    if constexpr (size > 4) {
+        for (int i = n-2; i >= 0; --i) {
+            double& s = sum[i%2];
+            s += (i+2)*coeffs[i+2];
+            deriv[i] = 4.0*(i+1)*s + deriv[i+2];
+        }
+    }
+
+    deriv[0] *= 0.5;
+
+    return deriv;
 }
 
 inline unsigned int quadratic_roots(
     const std::array<double, 3>& coeffs,
-    std::shared_ptr<double> roots
+    std::array<double, 2>& roots
 ) {
-    assert(coeffs[2]>0);
+    assert(coeffs[2]!=0);
 
     const double a = 2.0*coeffs[2];
     const double b = coeffs[1];
@@ -131,15 +155,18 @@ template<std::size_t size>
 constexpr double curvature_upper_limit(
     const std::array<double, size>& coeffs
 ) {
+    if constexpr (size<3) {
+        return 0.0;
+    }
     double bound = 0.0;
-    const auto second_deriv = derivative(derivative(coeffs));
+    const auto second_deriv = second_derivative(coeffs);
     for(double a : second_deriv){
         bound += std::abs(a);
     }
     return bound;
 }
 
-constexpr Result<double, GenericStatus> monotonic_direction(
+constexpr Result<int, GenericStatus> monotonic_direction(
     double ti,
     double tf,
     double fi,
@@ -193,18 +220,9 @@ public:
         return n_domains;
     }
     double operator()(double x) const {
-        return chebyshev_eval(coefficients, (x-midpoint)/half_width);
+        return chebyshev::eval(coefficients, (x-midpoint)/half_width);
     }
 
 };
-
-/*
-    kT(w) = kT_i
-    (1) check if kT(w) is monotonic on domain
-    (2) If monotonic:
-            find all kT_i between  kT(wi) and kT(wf)
-        If not monotinic:
-            find kT_max and kT_min regardless
-*/
 
 }}}
