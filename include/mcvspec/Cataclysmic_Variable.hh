@@ -46,7 +46,6 @@ struct AccretionColumn{
     double specific_accretion_rate() const noexcept {
         return accretion_rate/footprint_area;
     }
-
 };
 
 struct WhiteDwarf {

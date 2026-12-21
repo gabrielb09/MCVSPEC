@@ -28,4 +28,9 @@ struct Result {
     }
 };
 
+enum class GenericStatus{
+    success=0,
+    failure=1,
+};
+
 }
