@@ -233,6 +233,13 @@ struct Parameters {
 template<ColumnGeometry Geom>
 struct TwoTempAnyGeoAccretion {
     using State = std::array<double,4>;
+
+    struct Auxiliary{
+        double s;
+        double kT;
+        double dkT_ds;
+    };
+
     const Geom geometry;
     const Units units;
     const abundance::CompositionPars composition;
@@ -268,7 +275,7 @@ struct TwoTempAnyGeoAccretion {
         coeffs.exchange *= units.length*units.length*t3*sqrt(units.time/units.energy)/(units.energy*amu);
     }
 
-    void operator()(double s, const State& y, State& dyds) const {
+    void operator()(double s, const State& y, State& dyds, Auxillary& aux) const {
         const double& w = y[0];
         const double& x = y[1];
         const double& v = y[2];
@@ -295,6 +302,10 @@ struct TwoTempAnyGeoAccretion {
         dyds[1] = -1.5*(p/s)*(p*conv/mdot - grav);
         dyds[2] = 1.5*(p*v/s)*(2.0/mdot + 5*p*conv/mdot -3*grav)/(5*x - 8*v);
         dyds[3] = (p/s)*(1.0 - exch + 5*pe*(1.5*grav - 1.0/mdot - v*conv)/(5*x - 8*v));
+
+        aux.s = s;
+        aux.kT = erg_to_kev*kT_cgs;
+        aux.dkT_ds = aux.kT*(dyds[3]/pe + dyds[2]/v + dyds[0]*geo.convergence);
     }
 
     double shock_boundary(const double w, State& boundary) const {
