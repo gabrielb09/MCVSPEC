@@ -1,6 +1,8 @@
 #include <array>
 #include <iostream>
 
+#include "spdlog/spdlog.h"
+
 #include "integration.hh"
 #include "rk45.hh"
 
@@ -23,6 +25,8 @@ private:
 int main(){
     using namespace mcvspec::integration;
 
+    spdlog::set_level(spdlog::level::debug);
+
     TestEq sho = TestEq(1,1);
 
     rk45::RK45 spring(
@@ -32,8 +36,10 @@ int main(){
         mcvspec::integration::Options{.rtol=1e-8, .atol=1e-10}
     );
     auto status = Status::success;
+    int n_steps = 0;
     while(spring.coordinate()<10 && status==Status::success){
         status = spring.step();
+        ++n_steps;
     }
 
     if (status != Status::success) {
@@ -46,10 +52,10 @@ int main(){
     const double x_exact = std::cos(10.0);
     const double v_exact = -std::sin(10.0);
 
-
-    std::cout << "Final time: " << spring.coordinate() << '\n';
-    std::cout << "Position error: " << std::abs(y[0] - x_exact) << '\n';
-    std::cout << "Velocity error: "<< std::abs(y[1] - v_exact) << '\n';
+    spdlog::info("Final time {}", spring.coordinate());
+    spdlog::info("Integrated in {} steps", n_steps);
+    spdlog::info("Position error: {}", std::abs(y[0] - x_exact));
+    spdlog::info("Velocity error: {}", std::abs(y[1] - v_exact));
 
     return static_cast<int>(status);
 }
