@@ -30,6 +30,11 @@ concept AccretionEquation =
         { eq.shock_boundary(w, boundary) } -> std::same_as<double>;
         { eq.differential_emission_measure(w, state) } -> std::same_as<double>;
         { eq.electron_temperature(state) } -> std::same_as<double>;
+    } &&
+    requires(const typename T::Auxiliary& aux) {
+        { aux.t }      -> std::convertible_to<const double&>;
+        { aux.kT }     -> std::convertible_to<const double&>;
+        { aux.dkT_dt } -> std::convertible_to<const double&>;
     };
 
 template<typename T>
@@ -235,9 +240,9 @@ struct TwoTempAnyGeoAccretion {
     using State = std::array<double,4>;
 
     struct Auxiliary{
-        double s;
+        double t;
         double kT;
-        double dkT_ds;
+        double dkT_dt;
     };
 
     const Geom geometry;
@@ -275,7 +280,7 @@ struct TwoTempAnyGeoAccretion {
         coeffs.exchange *= units.length*units.length*t3*sqrt(units.time/units.energy)/(units.energy*amu);
     }
 
-    void operator()(double s, const State& y, State& dyds, Auxillary& aux) const {
+    void operator()(double s, const State& y, State& dyds, Auxiliary& aux) const {
         const double& w = y[0];
         const double& x = y[1];
         const double& v = y[2];
@@ -303,9 +308,9 @@ struct TwoTempAnyGeoAccretion {
         dyds[2] = 1.5*(p*v/s)*(2.0/mdot + 5*p*conv/mdot -3*grav)/(5*x - 8*v);
         dyds[3] = (p/s)*(1.0 - exch + 5*pe*(1.5*grav - 1.0/mdot - v*conv)/(5*x - 8*v));
 
-        aux.s = s;
+        aux.t = s;
         aux.kT = erg_to_kev*kT_cgs;
-        aux.dkT_ds = aux.kT*(dyds[3]/pe + dyds[2]/v + dyds[0]*geo.convergence);
+        aux.dkT_dt = aux.kT*(dyds[3]/pe + dyds[2]/v + dyds[0]*geo.convergence);
     }
 
     double shock_boundary(const double w, State& boundary) const {
@@ -354,7 +359,7 @@ struct TwoTempAnyGeoAccretion {
         const double mdot = 1./geometry(w).area_scale;
 
         const double n_e = (mdot/v)*pars.e_per_gram*units.mass;
-        return pe/n_e;
+        return erg_to_kev*units.energy*pe/n_e;
     }
 };
 
