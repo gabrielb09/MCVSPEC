@@ -46,7 +46,6 @@ template<DifferentialEquation System>
 class RK45 {
 public:
     using State = typename System::State;
-    using Auxiliary = typename System::Auxiliary;
     using Equation = System;
 
     const System& system;
@@ -83,7 +82,6 @@ public:
     double step_size() const noexcept { return t - t_prev; };
     const State& state() const noexcept { return y; };
     const State& dydt() const noexcept { return k.back(); };
-    const std::array<Auxiliary,7>& auxiliary() const noexcept { return aux;};
     void dydt(State& dydt) const noexcept { dydt = k.back(); };
 
 private:
@@ -96,7 +94,6 @@ private:
     State y{}, y_prev{};
 
     std::array<State,7> k;
-    std::array<Auxiliary,7> aux;
     mutable std::array<State,tableau::p[0].size()> q;
     mutable bool interpolant_current = false;
     State y_trial{};
@@ -125,7 +122,7 @@ double RK45<System>::initial_step_size() {
     dt0 = std::min(dt0, span);
 
     linear_combo(1.0, y, direction*dt0, k.back(), y_trial);
-    system(t + direction*dt0, y_trial, k[1], aux[1]);
+    system(t + direction*dt0, y_trial, k[1]);
 
     for (size_t i = 0; i < y.size(); ++i) {
         const double s = options.atol + options.rtol*std::abs(y[i]);
@@ -149,7 +146,7 @@ void RK45<System>::reset(double t0, double tf, const State& y0){
     t=t0;
     t_end=tf;
     y=y0;
-    system(t, y, k.back(), aux.back());
+    system(t, y, k.back());
     interpolant_current=false;
 
     dt = initial_step_size();
@@ -161,7 +158,7 @@ void RK45<System>::reset(double t0, double tf, double dt0, const State& y0){
     t=t0;
     t_end=tf;
     y=y0;
-    system(t, y, k.back(), aux.back());
+    system(t, y, k.back());
     interpolant_current=false;
 
     dt = std::copysign(dt0, t_end-t);
@@ -177,13 +174,13 @@ void RK45<System>::compute_step(){
         for(int j=0; j<i; ++j){
             linear_combo(y_trial, dt*tableau::a[i][j], k[j]);
         }
-        system(t + tableau::c[i]*dt, y_trial, k[i], aux[i]);
+        system(t + tableau::c[i]*dt, y_trial, k[i]);
     }
     y_trial = y;
     for (std::size_t j=0; j < tableau::b.size(); ++j){
         linear_combo(y_trial, dt*tableau::b[j],k[j]);
     }
-    system(t+dt, y_trial, k[tableau::b.size()], aux[tableau::b.size()]);
+    system(t+dt, y_trial, k[tableau::b.size()]);
 }
 
 template<DifferentialEquation System>
@@ -212,7 +209,6 @@ Status RK45<System>::step(){
     int attempts=0;
 
     k[0] = k.back();
-    aux[0] = aux.back();
     interpolant_current = false;
 
     while(attempts<max_attempts){

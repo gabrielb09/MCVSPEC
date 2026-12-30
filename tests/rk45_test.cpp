@@ -10,10 +10,9 @@
 class TestEq{
 public:
     using State = std::array<double, 2>;
-    struct Auxiliary {};
     explicit TestEq(const double k, const double m) :  spring_const(k), mass(m) {}
 
-    void operator()(double t, const State& y, State& dydt, Auxiliary& aux) const {
+    void operator()(double t, const State& y, State& dydt) const {
         // y = x,v
         dydt[0] = y[1];
         dydt[1] = -(spring_const/mass)*y[0];

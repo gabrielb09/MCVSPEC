@@ -26,16 +26,14 @@ concept NumericalContainer =
 template<typename T>
 concept DifferentialEquation =
     requires { typename T::State; } &&
-    requires { typename T::Auxiliary; } &&
     NumericalContainer<typename T::State> &&
     requires(
         const T& system,
         double t,
         const typename T::State& y,
-        typename T::State& dydx,
-        typename T::Auxiliary& aux
+        typename T::State& dydx
     ) {
-        { system(t, y, dydx, aux) } -> std::same_as<void>;
+        { system(t, y, dydx) } -> std::same_as<void>;
     };
 
 namespace integration {
