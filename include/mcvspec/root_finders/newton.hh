@@ -110,6 +110,7 @@ Result<double, Status> Newton<F,D>::find_root(){
     for(unsigned int iter=0; iter<options.max_iter; ++iter){
         const Status status = iterate();
         if(status != Status::success){
+            spdlog::error("Newton::find_root: failed with status ", status);
             return {.status=status};
         }
         if(std::abs(dx) < options.tol){
@@ -117,6 +118,7 @@ Result<double, Status> Newton<F,D>::find_root(){
             return {.payload=x-dx, .status=Status::success};
         }
     }
+    spdlog::error("Newton::find_root: reached max_iter before convergence");
     return {.status=Status::max_iter_reached};
 }
 

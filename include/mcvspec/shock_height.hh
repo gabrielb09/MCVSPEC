@@ -77,7 +77,7 @@ inline Result<double, root_finding::Status> find_shock_height(
     Integrator& integrator,
     const root_finding::Options opts
 ){
-    using root_finding::itp::find_root;
+    using root_finding::itp::ITP;
     using Result = mcvspec::Result<double, root_finding::Status>;
 
     const auto base_height = [&](double hs){
@@ -85,8 +85,8 @@ inline Result<double, root_finding::Status> find_shock_height(
     };
 
     auto bracket = root_finding::bracket_root(base_height, 0., 0.01, opts);
-
-    return find_root(base_height, bracket.payload.x, bracket.payload.f, opts);
+    ITP RootFinder(base_height, bracket.payload.x, bracket.payload.f, opts);
+    return RootFinder.find_root();
 
 }
 

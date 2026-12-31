@@ -38,7 +38,7 @@ concept AccretionIntegrator =
     AccretionEquation<typename T::Equation>;
 
 template<ColumnGeometry Geometry>
-struct AccretionColumn{
+struct AccretionColumn {
     double accretion_rate;
     double footprint_area;
     double metallicity;
