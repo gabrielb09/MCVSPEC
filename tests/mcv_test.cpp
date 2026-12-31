@@ -40,10 +40,10 @@ int main(){
     Result wf = find_base_coordinate(integrate, 0.8);
     const double r_shock = (mCV.column.geometry.radial_coordinate(0.8)-1)*ode.units.length;
     const double r_base = (mCV.column.geometry.radial_coordinate(wf.payload)-1)*ode.units.length;
-    spdlog::info("A column starting at {} cm cools at {} cm", r_shock, r_base);
+    spdlog::info("A column starting at {:.2f} km cools at {:.2f} km", r_shock/1e5, r_base/1e5);
 
     double h_s = find_shock_height(integrate, mcvspec::root_finding::Options{.tol=1e-6, .max_iter=1000000}).payload;
-    spdlog::info("Shock height is {}", h_s);
+    spdlog::info("Shock height is {:.2f}", h_s);
 
     return 0;
 }
