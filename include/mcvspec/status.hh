@@ -1,6 +1,10 @@
 #pragma once
 
 #include <type_traits>
+#include <concepts>
+
+#include <spdlog/fmt/fmt.h>
+#include <magic_enum/magic_enum.hpp>
 
 namespace mcvspec{
 
@@ -12,6 +16,9 @@ concept Status = std::is_enum_v<T> && requires {
 
 template <typename T, Status S>
 struct Result {
+    using PayloadType = T;
+    using StatusType = S;
+
     T payload;
     S status;
 
@@ -34,3 +41,13 @@ enum class GenericStatus{
 };
 
 }
+
+template<mcvspec::Status S>
+struct fmt::formatter<S> : fmt::formatter<fmt::string_view> {
+
+    auto format(S status, fmt::format_context& ctx) const {
+        return fmt::formatter<fmt::string_view>::format(
+            magic_enum::enum_name(status), ctx
+        );
+    }
+};

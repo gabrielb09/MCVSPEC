@@ -7,6 +7,7 @@ project(MCVSPEC LANGUAGES CXX VERSION 2.0.0)
 
 find_package(PkgConfig REQUIRED)
 find_package(spdlog REQUIRED)
+find_package(magic_enum CONFIG REQUIRED)
 
 pkg_check_modules(CFITSIO REQUIRED IMPORTED_TARGET cfitsio)
 pkg_check_modules(CCFITS REQUIRED IMPORTED_TARGET CCfits)
@@ -24,6 +25,7 @@ target_compile_features(mcvspec PUBLIC cxx_std_20)
 
 target_link_libraries(mcvspec PUBLIC
   spdlog::spdlog
+  magic_enum::magic_enum
   PkgConfig::CFITSIO
   PkgConfig::CCFITS
 )
@@ -31,6 +33,7 @@ target_link_libraries(mcvspec PUBLIC
 target_include_directories(mcvspec PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/include/mcvspec
   ${CMAKE_CURRENT_SOURCE_DIR}/include/mcvspec/integrators
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/mcvspec/interpolation
   ${CMAKE_CURRENT_SOURCE_DIR}/include/mcvspec/root_finders
   ${CMAKE_CURRENT_SOURCE_DIR}/resources
 )
