@@ -18,9 +18,9 @@
 
 namespace mcvspec{
 
+
 template<typename T>
-concept AccretionEquation =
-    DifferentialEquation<T> &&
+concept AccretionEquation = DifferentialEquation<T> &&
     requires(
         const T& eq, double w,
         typename T::State& boundary,
@@ -30,11 +30,6 @@ concept AccretionEquation =
         { eq.shock_boundary(w, boundary) } -> std::same_as<double>;
         { eq.differential_emission_measure(w, state) } -> std::same_as<double>;
         { eq.electron_temperature(state) } -> std::same_as<double>;
-    } &&
-    requires(const typename T::Auxiliary& aux) {
-        { aux.t }      -> std::convertible_to<const double&>;
-        { aux.kT }     -> std::convertible_to<const double&>;
-        { aux.dkT_dt } -> std::convertible_to<const double&>;
     };
 
 template<typename T>
@@ -147,7 +142,7 @@ struct MagneticCataclysmicVariable {
         const AccretionColumn<Geom>& col,
         double sin2_colat
     ){
-        using root_finding::newton::find_root;
+        using root_finding::newton::Newton;
         constexpr double f = sphere_to_disk;
         constexpr double f7 = f*f*f*f*f*f*f;
 
@@ -174,7 +169,8 @@ struct MagneticCataclysmicVariable {
         };
 
         root_finding::Options opts{.tol=1e-4};
-        double r_m = find_root(root_err, derr_dr, std::pow(a, 1.0/7.0), opts)*wd.radius;
+        Newton root_finder(root_err, derr_dr, std::pow(a, 1.0/7.0), opts);
+        double r_m = root_finder.find_root()*wd.radius;
 
         if(r_m > 1.0/col.geometry.u){
             spdlog::warn(
@@ -239,12 +235,6 @@ template<ColumnGeometry Geom>
 struct TwoTempAnyGeoAccretion {
     using State = std::array<double,4>;
 
-    struct Auxiliary{
-        double t;
-        double kT;
-        double dkT_dt;
-    };
-
     const Geom geometry;
     const Units units;
     const abundance::CompositionPars composition;
@@ -280,7 +270,7 @@ struct TwoTempAnyGeoAccretion {
         coeffs.exchange *= units.length*units.length*t3*sqrt(units.time/units.energy)/(units.energy*amu);
     }
 
-    void operator()(double s, const State& y, State& dyds, Auxiliary& aux) const {
+    void operator()(double s, const State& y, State& dyds) const {
         const double& w = y[0];
         const double& x = y[1];
         const double& v = y[2];
@@ -307,10 +297,6 @@ struct TwoTempAnyGeoAccretion {
         dyds[1] = -1.5*(p/s)*(p*conv/mdot - grav);
         dyds[2] = 1.5*(p*v/s)*(2.0/mdot + 5*p*conv/mdot -3*grav)/(5*x - 8*v);
         dyds[3] = (p/s)*(1.0 - exch + 5*pe*(1.5*grav - 1.0/mdot - v*conv)/(5*x - 8*v));
-
-        aux.t = s;
-        aux.kT = erg_to_kev*kT_cgs;
-        aux.dkT_dt = aux.kT*(dyds[3]/pe + dyds[2]/v + dyds[0]*geo.convergence);
     }
 
     double shock_boundary(const double w, State& boundary) const {
